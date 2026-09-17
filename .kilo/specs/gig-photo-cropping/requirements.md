@@ -11,8 +11,11 @@
   - v1 proposed square gig crops.
   - v2 changed to wide gig crops + a backend **dimension/aspect contract**.
   - **v3 (2026-09-17): no image-dimension contract. The backend enforces only the stored
-    byte-size limit.** The wide 16:9 crop is a frontend/display decision, not a backend rule.
-    Profile/avatar images remain square.
+    byte-size limit.**
+  - **v4 (2026-09-17, current): the gig image is cropped 1:1 @ 1280×1280 (square) and shown
+    as a rectangular preview (center-cropped). Anywhere this document still says "wide",
+    "16:9", or "1600×900", read the v4 shape. Byte-size enforcement is unchanged.**
+    Profile/avatar remains square 1:1 @ 400×400.
 
 ---
 
@@ -69,9 +72,10 @@ validate any of these.
 
 | Property | Proposed value | Notes |
 | --- | --- | --- |
-| Aspect ratio | **16:9** | Matches the wide carousel (`h-56` at mobile widths ≈ 1.6–1.9). |
-| Output (client crop) | **1600×900**, JPEG q0.9 | Enough for a full-width carousel at DPR 3. |
-| Crop ratio | locked to 16:9 | Reposition + ratio-locked resize. |
+| Aspect ratio | **1:1 (square)** | The stored gig image is square. |
+| Output (client crop) | **1280×1280**, JPEG q0.9 | Sharp when shown full-width in the rectangular preview. |
+| Crop ratio | locked to 1:1 | Reposition + ratio-locked resize. |
+| Preview | rectangular (`aspect-video`) | The square image is center-cropped by `object-cover`. |
 | Min source | best-effort; smaller sources upscaled, not rejected | See OQ4. |
 | Profile images | unchanged: square 1:1 @ 400×400 | Not part of this feature. |
 
@@ -204,11 +208,9 @@ validate any of these.
 
 | # | Question | Proposed default |
 | --- | --- | --- |
-| **OQ1** | ~~Gig aspect ratio~~ | **Resolved: wide (not square).** Exact ratio OQ2. |
-| **OQ2** | Exact gig aspect ratio: 16:9, 3:2, or 4:3? | **16:9** (closest to the carousel). |
-| **OQ3** | Output size: 1600×900 vs 1280×720 vs 1920×1080? | **1600×900**. |
+| **OQ1–OQ3** | Gig crop shape and size | **Resolved (v4): 1:1 @ 1280×1280 square crop; rectangular preview.** |
 | **OQ4** | Sources smaller than the output: upscale or reject? | **Upscale** (goal is fewer rejections). |
-| **OQ5** | Existing square/undersized gig images already stored: leave as-is? | **Leave as-is**; only new crops follow 16:9. |
+| **OQ5** | Existing square/undersized gig images already stored: leave as-is? | **Leave as-is**; only new crops are 1:1. |
 | **OQ6** | Gig image keys are currently unvalidated strings (no ownership/shape check). Fix as part of this work? | **Out of scope now**; flag as a separate security task. |
 | **OQ7** | Byte-size enforcement mechanism: sign `Content-Length` at presign, verify the stored object after PUT, or both? | **Both**: sign at presign for a hard ceiling, verify on write as backstop. |
 
@@ -244,8 +246,8 @@ validate any of these.
 
 ## 10. Definition of done
 
-- Any ordinary photo can be added to a gig without a dimension rejection, cropped to a wide
-  target, and displayed whole and sharp in the carousel.
+- Any ordinary photo can be added to a gig without a dimension rejection, cropped to a 1:1
+  target, and previewed as a rectangular center-crop in the carousel.
 - The backend authoritatively enforces the stored byte-size limit; no dimension/aspect rule
   exists.
 - Profile behavior is unchanged.

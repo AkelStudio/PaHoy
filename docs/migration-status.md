@@ -56,10 +56,10 @@ Spec: [`.kilo/specs/gig-photo-cropping/`](../.kilo/specs/gig-photo-cropping/)
 (T01–T10)**, handoff recorded.
 
 - **Frontend (`pahoy-front`, branch `api-migration`):** gig photos crop to
-  **16:9 @ 1600×900** via a generalized rectangular `ImageCropper`; the 400–2000 px
-  rejection gate is removed; upload placeholders and the gig carousel are
-  `aspect-video`; `uploadFile` sends `size` at presign. Profile/avatar stays square
-  **1:1 @ 400×400**.
+  **1:1 @ 1280×1280** via a generalized ratio-locked `ImageCropper`; the 400–2000 px
+  rejection gate is removed; upload placeholders are square and the gig carousel is
+  rectangular (`aspect-video`, center-cropped preview); `uploadFile` sends `size` at
+  presign. Profile/avatar stays square **1:1 @ 400×400**.
 - **Backend (`pahoy-backend`, `main`):** `POST /v1/media/presign` **requires** an
   exact `size`, rejects over-cap uploads (10 MiB image/doc, 50 MiB video) with `422`,
   and signs `Content-Length` into the presigned PUT so an oversized body cannot be

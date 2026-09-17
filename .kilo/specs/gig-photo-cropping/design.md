@@ -1,4 +1,8 @@
-# Design — Gig photo pipeline: wide crop + byte-size limit
+# Design — Gig photo pipeline: square crop + byte-size limit
+
+> **Revision v4 (2026-09-17):** the gig crop is **1:1 @ 1280×1280** and the preview is
+> **rectangular** (`aspect-video`, `object-cover`). Older "wide / 16:9 / 1600×900"
+> references below describe the superseded v2/v3 shape.
 
 - **Feature id:** `gig-photo-cropping`
 - **Depends on:** approved `requirements.md` (v3, 2026-09-17).
@@ -53,8 +57,8 @@ export interface CropPreset {
     outputHeight: number;
 }
 
-/** Gig photos: wide, matches the carousel. */
-export const GIG_IMAGE_CROP: CropPreset = { aspect: 16 / 9, outputWidth: 1600, outputHeight: 900 };
+/** Gig photos: square crop, shown as a rectangular (center-cropped) preview. */
+export const GIG_IMAGE_CROP: CropPreset = { aspect: 1, outputWidth: 1280, outputHeight: 1280 };
 
 /** Profile/avatar photos: square, unchanged behavior. */
 export const PROFILE_IMAGE_CROP: CropPreset = { aspect: 1, outputWidth: 400, outputHeight: 400 };
@@ -158,7 +162,7 @@ ctx.drawImage(
   (`file.type.startsWith("image/")`).
 - Open the cropper immediately with the object URL (no async dimension read).
 - Pass `GIG_IMAGE_CROP` to `ImageCropper`.
-- `ImageUploadSlot`: `aspect-square` → `aspect-video` so the placeholder reflects the target.
+- `ImageUploadSlot` stays `aspect-square`, matching the 1:1 crop target.
 - Add a short hint that the image will be cropped (OQ5 v1; optional polish).
 
 ### 2.5 Gig display
@@ -171,14 +175,13 @@ ctx.drawImage(
 | `Carousel.Item` | `className="h-56"` | `className="aspect-video"` |
 | empty state | `className="h-56 rounded-2xl bg-neutral-100"` | `className="aspect-video rounded-2xl bg-neutral-100"` |
 
-Because the container is exactly 16:9 and the image is 16:9, `size-full object-cover`
-renders the whole image with no content loss.
+The container stays rectangular (`aspect-video`); a 1:1 image is center-cropped by
+`object-cover` into that rectangle — the intended "square upload, rectangular preview".
 
 Other render sites:
 
 - `service-card.tsx` (`size-16` square thumbnail) and `contracts-list.tsx` keep
-  `object-cover`; a 16:9 source is center-cropped into the thumbnail — expected and
-  acceptable. No change.
+  `object-cover`; a 1:1 source fits the square thumbnail exactly. No change.
 - Lightbox (`gig-overview` full-screen view) already renders the source; verify it shows the
   wide image without distortion.
 
@@ -398,5 +401,5 @@ sequenceDiagram
 | **D1** | Presign `size` required (breaking) vs optional. | **Required** — needed for a hard storage ceiling. |
 | **D2** | Enforcement mechanism. | **Signed `ContentLength`** at presign (primary), with the spike/fallback above. |
 | **D3** | Cropper API. | Replace `outputSize` with `aspect` + `outputWidth`/`outputHeight`; presets per surface. |
-| **D4** | Gig display. | Carousel + placeholders become `aspect-video`; thumbnails unchanged. |
+| **D4** | Gig display. | Crop 1:1 @ 1280×1280; placeholders square; carousel rectangular (`aspect-video`); thumbnails unchanged. |
 | **D5** | Key-ownership validation (OQ6). | **Out of scope** — separate security task. |

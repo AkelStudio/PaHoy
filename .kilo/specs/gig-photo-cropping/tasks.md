@@ -1,4 +1,4 @@
-# Tasks — Gig photo pipeline: wide crop + byte-size limit
+# Tasks — Gig photo pipeline: square crop + byte-size limit
 
 - **Feature id:** `gig-photo-cropping`
 - **Depends on:** approved `requirements.md` (v3) + `design.md`.
@@ -21,6 +21,7 @@ Legend: **Dep** = prerequisites · **Verify** = required validation before marki
 | T03 | front | Profile call sites use the square preset (no behavior change) | T02 |
 | T04 | front | Gig screens: wide crop, remove dimension gate | T02 |
 | T05 | front | Gig display: 16:9 carousel + placeholders | T04 |
+| T12 | front | Revise gig crop to 1:1 @ 1280×1280, rectangular preview | T05 |
 | T06 | back | Spike: verify signed `Content-Length` enforcement on MinIO | — |
 | T07 | back | Presign accepts/validates `size`, signs `ContentLength` | T06 |
 | T08 | front | `uploadFile` sends `size` at presign | T07 |
@@ -168,6 +169,21 @@ Legend: **Dep** = prerequisites · **Verify** = required validation before marki
 - **Dep:** T10.
 - **Verify:** docs render; links resolve.
 - **Commit:** `docs(spec): record gig photo pipeline completion`
+
+---
+
+## Phase D — Shape revision
+
+### T12 — Revise gig crop to 1:1 with a rectangular preview
+- **Goal:** Store gig images square while the app preview stays rectangular.
+- **Files:** `src/utils/image.ts`, `src/pages/nueva-chamba-screen.tsx`,
+  `src/pages/edit-chamba-screen.tsx`, and their tests.
+- **Steps:** set `GIG_IMAGE_CROP` to **1:1 @ 1280×1280**; keep upload placeholders
+  `aspect-square`; keep the carousel `aspect-video` (`object-cover`) so the square is
+  center-cropped; update preset/cropper/screen tests.
+- **Dep:** T05.
+- **Verify:** focused tests + build + full suite green.
+- **Commit:** `fix(gigs): crop gig photos 1:1 and preview them rectangular`
 
 ---
 

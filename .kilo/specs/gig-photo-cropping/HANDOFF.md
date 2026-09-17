@@ -7,14 +7,18 @@
 - **Date:** 2026-09-17.
 - **Code repos:** `pahoy-front` (branch `api-migration`), `pahoy-backend` (branch `main`).
 
+> **Revision v4 (2026-09-17):** the gig crop is now **1:1 @ 1280×1280 (square)** and is
+> shown as a **rectangular** preview (`aspect-video`, center-cropped). The earlier
+> 16:9 @ 1600×900 shape is superseded — see T12 and commit `ff2e07b`.
+
 ## Outcome
 
-- Gig photos are cropped to **16:9 @ 1600×900** (JPEG q0.9) through a generalized,
-  rectangular, ratio-locked `ImageCropper`. The old **400–2000 px rejection gate is
-  gone**, so ordinary phone photos (e.g. 4032×3024) now open the cropper instead of
-  being rejected. Profile/avatar stays **square 1:1 @ 400×400**.
-- Gig upload placeholders and the gig carousel are **16:9** (`aspect-video`), so the
-  cropped image is shown whole.
+- Gig photos are cropped to **1:1 @ 1280×1280** (JPEG q0.9) through a generalized,
+  ratio-locked `ImageCropper`. The old **400–2000 px rejection gate is gone**, so ordinary
+  phone photos (e.g. 4032×3024) now open the cropper instead of being rejected.
+  Profile/avatar stays **square 1:1 @ 400×400**.
+- Gig upload placeholders are **square** (matching the 1:1 crop); the gig carousel is
+  **rectangular** (`aspect-video`) and shows the square image as a center-cropped preview.
 - `POST /v1/media/presign` now **requires** an exact `size`; the backend rejects
   anything above the per-type cap (**10 MiB** image/document, **50 MiB** video) with
   `422 VALIDATION_ERROR (details.size)` and signs `Content-Length` into the presigned
@@ -33,6 +37,7 @@
 | `1524c12` | T04 gig screens wide crop, remove dimension gate |
 | `1175afb` | T05 16:9 gig carousel |
 | `ccb7416` | T08 `uploadFile` sends `size` at presign |
+| `ff2e07b` | T12 revise gig crop to 1:1 @ 1280×1280, rectangular preview |
 
 ### `pahoy-backend` — `main`
 
