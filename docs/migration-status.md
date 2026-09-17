@@ -47,6 +47,27 @@ Two response-shape removals to design around:
 
 ---
 
+## 1a. Active feature work
+
+### Gig photo pipeline: wide crop + byte-size limit (2026-09-17)
+
+Spec: [`.kilo/specs/gig-photo-cropping/`](../.kilo/specs/gig-photo-cropping/)
+(requirements / design / tasks / HANDOFF). Status: **implementation complete
+(T01–T10)**, handoff recorded.
+
+- **Frontend (`pahoy-front`, branch `api-migration`):** gig photos crop to
+  **16:9 @ 1600×900** via a generalized rectangular `ImageCropper`; the 400–2000 px
+  rejection gate is removed; upload placeholders and the gig carousel are
+  `aspect-video`; `uploadFile` sends `size` at presign. Profile/avatar stays square
+  **1:1 @ 400×400**.
+- **Backend (`pahoy-backend`, `main`):** `POST /v1/media/presign` **requires** an
+  exact `size`, rejects over-cap uploads (10 MiB image/doc, 50 MiB video) with `422`,
+  and signs `Content-Length` into the presigned PUT so an oversized body cannot be
+  stored (verified against MinIO).
+- **No image dimension/aspect contract** exists in the backend — intentional.
+
+---
+
 ## 2. Repository status
 
 ### 2.1 `pahoy-backend` — complete, ahead of remote
