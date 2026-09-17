@@ -66,6 +66,21 @@ Spec: [`.kilo/specs/gig-photo-cropping/`](../.kilo/specs/gig-photo-cropping/)
   stored (verified against MinIO).
 - **No image dimension/aspect contract** exists in the backend — intentional.
 
+### Gig price type: service / hourly (2026-09-17)
+
+Spec: [`.kilo/specs/gig-price-type/`](../.kilo/specs/gig-price-type/). Status:
+**complete (T01–T06)**, frontend-only.
+
+- Create/edit gig screens now offer a **Por servicio** (`Fixed`) / **Por hora**
+  (`Hourly`) selector (shared `PriceTypeSelector`), also used by the contract
+  proposal modal.
+- Editing initializes from the gig's `priceType`; fixes a regression where saving an
+  hourly gig overwrote it to `Fixed`.
+- Canonical copy app-wide: `Por servicio` / `Por hora`; inline units
+  `servicio` / `hora`.
+- Backend validated: `/v1` already accepts `Fixed | Hourly` (create required, update
+  optional) — **no backend change**.
+
 ---
 
 ## 2. Repository status
