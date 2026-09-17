@@ -81,6 +81,18 @@ Spec: [`.kilo/specs/gig-price-type/`](../.kilo/specs/gig-price-type/). Status:
 - Backend validated: `/v1` already accepts `Fixed | Hourly` (create required, update
   optional) — **no backend change**.
 
+### Multi-currency: USD / VES / PEN (2026-09-17)
+
+Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
+**complete (B1–B5, F1–F6)**, cross-repo.
+
+- `Gig`/`Contract` carry `currency`; gig create requires it; a contract captures the gig's
+  currency and never changes it.
+- `GET /v1/currencies` (public) serves the catalog; the client fetches and caches it (only a
+  USD fallback remains in the client). Gig create/edit has a symbol currency dropdown.
+- Applied with **`prisma db push` (no migrations)**; CI bootstraps extensions + the
+  `lower(email)` index and drops the drift gate (ADR 0007 amendment).
+
 ---
 
 ## 2. Repository status
