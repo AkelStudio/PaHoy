@@ -81,39 +81,44 @@ Pa'Hoy resuelve esto creando un **marketplace confiable basado en ubicación** d
 ## Arquitectura
 
 ```
-                ┌──────────────────────────────────────────────┐
-                │           pahoy.online (Route 53)            │
-                └───┬──────────────────┬──────────────────┬────┘
-                    │                  │                  │
-               A/AAAA alias      A/AAAA alias       A/AAAA alias
-               pahoy.online      app.pahoy.online   api.pahoy.online
-                    │                  │                  │
-                    ▼                  ▼                  ▼
-          ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-          │   CloudFront     │ │   CloudFront     │ │   CloudFront     │
-          │   (Landing)      │ │   (SPA App)      │ │   (API)          │
-          └────────┬─────────┘ └────────┬─────────┘ └────────┬─────────┘
-                   │ OAC                │ OAC                │ HTTP origin
-                   ▼                    ▼                    ▼
-          ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-          │   S3 Bucket      │ │   S3 Bucket      │ │ Elastic Beanstalk│
-          │  (Landing HTML)  │ │  (SPA React)     │ │  (Django API)    │
-          │                  │ │                  │ │  t3.micro        │
-          └──────────────────┘ └──────────────────┘ └────────┬─────────┘
-                                                             │
-                                                             ▼
-                                                    ┌──────────────────┐
-                                                    │  RDS PostgreSQL   │
-                                                    │  + PostGIS        │
-                                                    │  db.t4g.micro     │
-                                                    │ (isolated subnet) │
-                                                    └──────────────────┘
+                    ┌───────────────────────────────────────────────┐
+                    │            Route 53 — pahoy.online            │
+                    └───┬──────────────────┬──────────────────┬─────┘
+                        │                  │                  │
+                 pahoy.online        app.pahoy.online    api.pahoy.online
+                        │                  │                  │
+                        ▼                  ▼                  ▼
+              ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
+              │   CloudFront     │ │   CloudFront     │ │   CloudFront     │
+              │   (Landing)      │ │   (SPA)          │ │ (API/WS, sin     │
+              │                  │ │                  │ │  cache)          │
+              └────────┬─────────┘ └────────┬─────────┘ └────────┬─────────┘
+                       │ OAC                │ OAC                │ origen HTTP :80
+                       ▼                    ▼                    ▼
+              ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
+              │  S3 (landing)    │ │  S3 (SPA React)  │ │  EC2 t3.micro    │
+              │  HTML estático   │ │  build estático  │ │  Docker Compose: │
+              └──────────────────┘ └──────────────────┘ │  nginx → api +   │
+                                                          │  gateway + redis │
+                                                          └────────┬─────────┘
+                                                                   │ 5432 (SG→SG)
+                                                                   ▼
+                                                          ┌──────────────────┐
+                                                          │  RDS PostgreSQL   │
+                                                          │  + PostGIS        │
+                                                          │  db.t4g.micro     │
+                                                          │ (subnet aislada)  │
+                                                          └──────────────────┘
 
-          ┌──────────────────┐     ┌──────────────────────────────────────┐
-          │  GitHub OIDC      │     │  Billing: CloudWatch + Budget + SNS  │
-          │  (CI/CD deploy)   │     └──────────────────────────────────────┘
-          └──────────────────┘
+   ECR (pahoy-api / pahoy-gateway)      SSM SecureStrings (/pahoy/dev/*)
+   GitHub OIDC (CI/CD)                  Secrets Manager (credenciales DB)
+   S3 media (privado, presignado)       Billing: CloudWatch + Budget + SNS
 ```
+
+Las peticiones llegan a `api.pahoy.online` por HTTPS en CloudFront; la
+distribución no cachea nada y reenvía REST (`/v1`) y el upgrade de Socket.IO
+(`/socket.io`) a nginx en el host EC2. Los sitios estáticos son buckets S3
+privados servidos por CloudFront con Origin Access Control.
 
 ---
 
@@ -122,12 +127,15 @@ Pa'Hoy resuelve esto creando un **marketplace confiable basado en ubicación** d
 ### Backend
 | Tecnología | Propósito |
 |-----------|-----------|
-| Python 3.12 | Runtime |
-| Django 6.0 | Framework web |
-| Django REST Framework | Capa de API |
-| GeoDjango + PostGIS | Consultas geoespaciales |
-| PostgreSQL 18.3 | Base de datos |
-| django-storages | Almacenamiento de medios en S3 |
+| Node.js 24 + TypeScript | Runtime |
+| Express 4 + Zod | API REST (`/v1`) con validación en runtime |
+| Prisma 7 (`@prisma/adapter-pg`) | Acceso a datos |
+| PostgreSQL 18.3 + PostGIS | Base de datos + consultas geoespaciales |
+| Redis | Caché y adaptador de Socket.IO |
+| Socket.IO | Gateway en tiempo real (salas, mensajes, typing, presencia) |
+| JWT + TOTP | Access/refresh tokens, 2FA opcional |
+| S3 presigned PUT | Subida de medios (MinIO en dev) |
+| Vitest + supertest | Tests |
 
 ### Frontend
 | Tecnología | Propósito |
@@ -145,11 +153,14 @@ Pa'Hoy resuelve esto creando un **marketplace confiable basado en ubicación** d
 |-----------|-----------|
 | AWS CDK (TypeScript) | Infraestructura como Código |
 | CloudFront | CDN + HTTPS |
-| S3 | Hosting estático + medios |
-| Elastic Beanstalk | Cómputo para la API |
-| RDS | Base de datos administrada |
+| S3 | Hosting estático + medios privados |
+| EC2 + Docker Compose | Cómputo de API + gateway (t3.micro) |
+| Amazon ECR | Registro de imágenes de contenedor |
+| RDS | PostgreSQL + PostGIS administrado |
+| SSM Parameter Store + Secrets Manager | Secretos de runtime |
 | Route 53 | DNS |
 | GitHub Actions + OIDC | CI/CD (sin credenciales estáticas) |
+| CloudWatch + Budgets + SNS | Monitoreo de costos y alertas |
 
 ---
 
@@ -157,44 +168,57 @@ Pa'Hoy resuelve esto creando un **marketplace confiable basado en ubicación** d
 
 | Repositorio | Descripción | Enlace |
 |------------|-------------|--------|
-| **pahoy-backend** | API REST Django con descubrimiento geoespacial de talentos | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
+| **pahoy-backend** | API Node.js 24 + TypeScript (`/v1`) + gateway Socket.IO | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
 | **pahoy-front** | SPA mobile-first con React 19 | [GitHub](https://github.com/AKTon-PaHoy/pahoy-front) |
+| **pahoy-landing** | Landing page estática | [GitHub](https://github.com/AKTon-PaHoy/pahoy-landing) |
 | **pahoy-infra** | Definiciones de infraestructura AWS CDK | [GitHub](https://github.com/AKTon-PaHoy/pahoy-infra) |
+| **PaHoy** | Repo umbrella (docs cross-repo, presentación, assets) | [GitHub](https://github.com/AKTon-PaHoy/PaHoy) |
+
+`pahoy-backend-py` es la implementación **legacy en Django**, conservada solo
+como referencia de migración.
 
 ---
 
 ## Funcionalidades Principales
 
-- **Registro y Autenticación** — Auth basada en tokens con soporte de sesión
+- **Registro y Autenticación** — JWT access + refresh rotativo, 2FA TOTP opcional
 - **Perfiles Duales** — Cada usuario recibe automáticamente un perfil de Cliente y uno de Talento
 - **Gestión de Habilidades** — Crear, actualizar y buscar habilidades por ubicación
 - **Marketplace de Gigs** — Publicar y descubrir ofertas de servicios con búsqueda por distancia
 - **Ciclo de Vida de Contratos** — Flujo Propuesta → Activo → Concluido con gestión de estados
 - **Sistema de Reseñas** — Reseñas cruzadas entre clientes y talentos por contrato
-- **Chat en Tiempo Real** — Mensajería basada en salas vinculada a gigs y contratos
+- **Chat en Tiempo Real** — Salas Socket.IO vinculadas a gigs y contratos (mensajes, typing, presencia)
 - **Mapas Interactivos** — Selección de ubicación y descubrimiento de servicios con Leaflet
 - **Búsqueda Geolocalizada** — Consultas por proximidad con PostGIS (radio de 5km por defecto)
-- **Carga de Imágenes** — Almacenamiento de medios respaldado por S3 para perfiles y gigs
+- **Multi-moneda** — Catálogo USD / VES / PEN, capturada por gig y contrato
+- **Carga de Imágenes** — Subidas presignadas a S3, bucket privado con lecturas de corta vida
 - **APK Android** — Experiencia nativa empaquetada con Capacitor
 
 ---
 
 ## Resumen de la API
 
-El backend expone **41 rutas y 42 operaciones** en 8 grupos de API:
+El backend expone una API JSON versionada **`/v1`** (camelCase, sin slash final)
+más un gateway Socket.IO en `/socket.io`:
 
-| Grupo | Prefijo | Operaciones | Descripción |
-|-------|---------|:-----------:|-------------|
-| Autenticación | `/api/auth/` | 11 | Registro, login, gestión de tokens, ubicación |
-| Perfiles | `/api/profile/` | 2 | Obtener y actualizar perfil |
-| Habilidades | `/api/skills/` | 7 | CRUD + búsqueda geoespacial |
-| Gigs | `/api/gigs/` | 7 | CRUD + búsqueda geoespacial |
-| Contratos | `/api/contracts/` | 6 | Gestión del ciclo de vida de propuestas |
-| Reseñas | `/api/reviews/` | 4 | Sistema de reseñas cruzadas |
-| Talentos | `/api/talents/` | 1 | Búsqueda de talentos por ubicación |
-| Chat | `/api/chat/` | 4 | Creación de salas + sincronización de mensajes |
+| Grupo | Prefijo | Descripción |
+|-------|---------|-------------|
+| Autenticación | `/v1/auth/` | Registro, login, refresh rotativo, 2FA TOTP, cuenta + ubicación |
+| Perfiles | `/v1/profile/` | Obtener y actualizar perfil |
+| Habilidades | `/v1/skills/` | CRUD + búsqueda geoespacial |
+| Gigs | `/v1/gigs/` | CRUD + búsqueda geoespacial |
+| Contratos | `/v1/contracts/` | Ciclo de vida de propuestas (create/accept idempotentes) |
+| Reseñas | `/v1/reviews/` | Sistema de reseñas cruzadas |
+| Talentos | `/v1/talents/` | Búsqueda de talentos por ubicación |
+| Chat | `/v1/chat/` | Creación de salas + mensajes con paginación por cursor |
+| Monedas | `/v1/currencies/` | Catálogo público de monedas |
+| Media | `/v1/media/` | Subida presignada + redirect 302 de lectura |
+| Health | `/v1/health/` | Probes de liveness y readiness |
 
-Contrato completo de la API disponible en el repo backend: [`api-spec.json`](https://github.com/AKTon-PaHoy/pahoy-backend/blob/main/api-spec.json) (OpenAPI 3.0)
+El contrato completo y generado vive en el repo backend:
+[`docs/openapi.json`](https://github.com/AKTon-PaHoy/pahoy-backend/blob/main/docs/openapi.json)
+(OpenAPI 3, generado desde los schemas Zod). El `api-spec.json` legacy (DRF,
+`/api/`) es solo contexto de migración y no es autoritativo.
 
 ---
 
@@ -206,26 +230,35 @@ Contrato completo de la API disponible en el repo backend: [`api-spec.json`](htt
 |---------|----------|-----------|
 | `pahoy.online` | CloudFront + S3 | Landing page |
 | `app.pahoy.online` | CloudFront + S3 | SPA React |
-| `api.pahoy.online` | CloudFront + Elastic Beanstalk | API Django |
+| `api.pahoy.online` | CloudFront → EC2 (Docker Compose) | API Node `/v1` + gateway Socket.IO |
 
 ### Servicios AWS Utilizados
 
-- **Amazon S3** — Hosting estático (landing + SPA) y almacenamiento de medios
-- **Amazon RDS** — PostgreSQL con PostGIS (db.t4g.micro, 20GB gp3)
-- **Amazon EC2 / Elastic Beanstalk** — Cómputo de API (t3.micro, instancia única)
-- **Amazon CloudFront** — CDN, terminación HTTPS, HTTP/2+3
+- **Amazon S3** — Hosting estático (landing + SPA) y medios privados
+- **Amazon RDS** — PostgreSQL 18.3 con PostGIS (db.t4g.micro, 20GB gp3, subnet aislada)
+- **Amazon EC2** — Host único t3.micro AL2023 con el backend via Docker Compose
+- **Amazon ECR** — Imágenes `pahoy-api` / `pahoy-gateway`
+- **AWS Systems Manager** — Secretos SecureString, acceso Session Manager, deploys por RunCommand
+- **AWS Secrets Manager** — Gestión de credenciales de base de datos
+- **Amazon CloudFront** — CDN, terminación HTTPS, pass-through de WebSocket
 - **Amazon Route 53** — Gestión de DNS
 - **AWS IAM + OIDC** — Despliegues de GitHub Actions sin credenciales
-- **AWS Secrets Manager** — Gestión de credenciales de base de datos
+- **AWS WAFv2** — Web ACL en la distribución de la SPA
 - **Amazon CloudWatch + Budgets + SNS** — Monitoreo de costos y alertas
 
 ### Pipeline CI/CD
 
-Los tres repositorios se despliegan automáticamente al hacer push a `main` mediante **GitHub Actions** usando **federación OIDC** (sin credenciales estáticas de AWS):
+Todos los repositorios se despliegan automáticamente al hacer push a `main`
+mediante **GitHub Actions** usando **federación OIDC** (sin credenciales
+estáticas de AWS):
 
-- **Backend** → Paquete de despliegue a Elastic Beanstalk
-- **Frontend** → Build + sync a S3 + invalidación de CloudFront
-- **Landing** → Sync a S3 + invalidación de CloudFront
+- **Backend** → build + push de imágenes `pahoy-api` / `pahoy-gateway` a ECR,
+  luego `docker compose pull && up -d` en el host vía SSM RunCommand
+- **Frontend** → build + sync a S3 + invalidación de CloudFront
+- **Landing** → sync a S3 + invalidación de CloudFront
+
+Los cambios de schema se aplican con `prisma db push` (sin archivos de
+migración mientras la plataforma sea solo local-dev — enmienda ADR 0007).
 
 ---
 
@@ -236,9 +269,10 @@ Los tres repositorios se despliegan automáticamente al hacer push a `main` medi
 - **Infraestructura como Código** via AWS CDK (TypeScript)
 - **CI/CD** con GitHub Actions + OIDC (cero credenciales estáticas)
 - **Angular Conventional Commits** para historial de git estandarizado
-- **OpenAPI Specification 3.0** para documentación de la API
+- **OpenAPI Specification 3** para documentación de la API
+- **Spec-Driven Development** para features (requirements → design → tasks)
+- **Topología de desarrollo orientada a free tier**, estructurada para escalar después
 - **Aislamiento de entornos** y separación de responsabilidades
-- Capacidades de **auto-escalado** y balanceo de cargas AWS
 
 ---
 
@@ -256,11 +290,14 @@ Pa'Hoy aborda la protección de datos de forma proactiva, partiendo de la Ley 21
 
 ### Seguridad Técnica
 
-- Autenticación basada en tokens (tokens DRF)
+- Access tokens JWT + refresh rotativo; 2FA TOTP opcional
 - HTTPS en todas partes via CloudFront + certificados ACM
-- Base de datos en subnet aislada (sin acceso público)
+- Base de datos en subnet aislada (sin acceso público, SG→SG en 5432)
 - Despliegues basados en OIDC (sin credenciales AWS almacenadas)
-- Buckets S3 con Origin Access Control (privados por defecto)
+- Buckets S3 privados con Origin Access Control; media via URLs presignadas de corta vida
+- Secretos de runtime en SSM SecureStrings / Secrets Manager (nunca en el repo)
+- EC2 endurecido: sin SSH (SSM Session Manager), IMDSv2 obligatorio, ingress `:80`
+  solo desde el prefix list administrado de CloudFront
 - Protección WAFv2 Web ACL en la distribución de la SPA
 
 ---
@@ -291,12 +328,12 @@ Herramientas de diseño: Figma, After Effects, Premiere, Illustrator, Claude Des
 
 ## Roadmap Futuro
 
+- Endurecimiento para producción (rotación administrada, multi-AZ, observabilidad, autoscaling)
 - Sistema de procesamiento de pagos y facturación
 - Flujo de verificación KYC (Conoce a tu Cliente)
 - Blog y base de conocimiento
 - Portal de atención al cliente
 - Perfiles públicos
-- Chat en tiempo real basado en WebSocket
 - Expansión a nuevos mercados geográficos
 
 ---

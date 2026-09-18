@@ -81,39 +81,44 @@ Pa'Hoy solves this by creating a **trusted, location-first marketplace** where a
 ## Architecture
 
 ```
-                ┌──────────────────────────────────────────────┐
-                │           pahoy.online (Route 53)            │
-                └───┬──────────────────┬──────────────────┬────┘
-                    │                  │                  │
-               A/AAAA alias      A/AAAA alias       A/AAAA alias
-               pahoy.online      app.pahoy.online   api.pahoy.online
-                    │                  │                  │
-                    ▼                  ▼                  ▼
-          ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-          │   CloudFront     │ │   CloudFront     │ │   CloudFront     │
-          │   (Landing)      │ │   (SPA App)      │ │   (API)          │
-          └────────┬─────────┘ └────────┬─────────┘ └────────┬─────────┘
-                   │ OAC                │ OAC                │ HTTP origin
-                   ▼                    ▼                    ▼
-          ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
-          │   S3 Bucket      │ │   S3 Bucket      │ │ Elastic Beanstalk│
-          │  (Landing HTML)  │ │  (SPA React)     │ │  (Django API)    │
-          │                  │ │                  │ │  t3.micro        │
-          └──────────────────┘ └──────────────────┘ └────────┬─────────┘
-                                                             │
-                                                             ▼
-                                                    ┌──────────────────┐
-                                                    │  RDS PostgreSQL   │
-                                                    │  + PostGIS        │
-                                                    │  db.t4g.micro     │
-                                                    │ (isolated subnet) │
-                                                    └──────────────────┘
+                    ┌───────────────────────────────────────────────┐
+                    │            Route 53 — pahoy.online            │
+                    └───┬──────────────────┬──────────────────┬─────┘
+                        │                  │                  │
+                 pahoy.online        app.pahoy.online    api.pahoy.online
+                        │                  │                  │
+                        ▼                  ▼                  ▼
+              ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
+              │   CloudFront     │ │   CloudFront     │ │   CloudFront     │
+              │   (Landing)      │ │   (SPA)          │ │  (API/WS, no     │
+              │                  │ │                  │ │   cache)         │
+              └────────┬─────────┘ └────────┬─────────┘ └────────┬─────────┘
+                       │ OAC                │ OAC                │ HTTP origin :80
+                       ▼                    ▼                    ▼
+              ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
+              │  S3 (landing)    │ │  S3 (SPA React)  │ │  EC2 t3.micro    │
+              │  static HTML     │ │  static build    │ │  Docker Compose: │
+              └──────────────────┘ └──────────────────┘ │  nginx → api +   │
+                                                          │  gateway + redis │
+                                                          └────────┬─────────┘
+                                                                   │ 5432 (SG→SG)
+                                                                   ▼
+                                                          ┌──────────────────┐
+                                                          │  RDS PostgreSQL   │
+                                                          │  + PostGIS        │
+                                                          │  db.t4g.micro     │
+                                                          │ (isolated subnet) │
+                                                          └──────────────────┘
 
-          ┌──────────────────┐     ┌──────────────────────────────────────┐
-          │  GitHub OIDC      │     │  Billing: CloudWatch + Budget + SNS  │
-          │  (CI/CD deploy)   │     └──────────────────────────────────────┘
-          └──────────────────┘
+   ECR (pahoy-api / pahoy-gateway)      SSM SecureStrings (/pahoy/dev/*)
+   GitHub OIDC (CI/CD)                  Secrets Manager (DB credentials)
+   S3 media (private, presigned)        Billing: CloudWatch + Budget + SNS
 ```
+
+Requests reach `api.pahoy.online` over HTTPS on CloudFront; the distribution
+caches nothing and forwards REST (`/v1`) and the Socket.IO upgrade
+(`/socket.io`) to nginx on the EC2 host. Static sites are private S3 buckets
+served through CloudFront with Origin Access Control.
 
 ---
 
@@ -122,12 +127,15 @@ Pa'Hoy solves this by creating a **trusted, location-first marketplace** where a
 ### Backend
 | Technology | Purpose |
 |-----------|---------|
-| Python 3.12 | Runtime |
-| Django 6.0 | Web framework |
-| Django REST Framework | API layer |
-| GeoDjango + PostGIS | Geospatial queries |
-| PostgreSQL 18.3 | Database |
-| django-storages | S3 media storage |
+| Node.js 24 + TypeScript | Runtime |
+| Express 4 + Zod | REST API (`/v1`) with runtime validation |
+| Prisma 7 (`@prisma/adapter-pg`) | Data access |
+| PostgreSQL 18.3 + PostGIS | Database + geospatial queries |
+| Redis | Cache and Socket.IO adapter |
+| Socket.IO | Realtime gateway (rooms, messages, typing, presence) |
+| JWT + TOTP | Access/refresh tokens, optional 2FA |
+| S3 presigned PUT | Media uploads (MinIO in dev) |
+| Vitest + supertest | Tests |
 
 ### Frontend
 | Technology | Purpose |
@@ -145,11 +153,14 @@ Pa'Hoy solves this by creating a **trusted, location-first marketplace** where a
 |-----------|---------|
 | AWS CDK (TypeScript) | Infrastructure as Code |
 | CloudFront | CDN + HTTPS |
-| S3 | Static hosting + media |
-| Elastic Beanstalk | API compute |
-| RDS | Managed database |
+| S3 | Static hosting + private media |
+| EC2 + Docker Compose | API + gateway compute (t3.micro) |
+| Amazon ECR | Container image registry |
+| RDS | Managed PostgreSQL + PostGIS |
+| SSM Parameter Store + Secrets Manager | Runtime secrets |
 | Route 53 | DNS |
 | GitHub Actions + OIDC | CI/CD (no static credentials) |
+| CloudWatch + Budgets + SNS | Cost monitoring and alerting |
 
 ---
 
@@ -157,44 +168,57 @@ Pa'Hoy solves this by creating a **trusted, location-first marketplace** where a
 
 | Repository | Description | Link |
 |-----------|-------------|------|
-| **pahoy-backend** | Django REST API with geospatial talent discovery | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
+| **pahoy-backend** | Node.js 24 + TypeScript API (`/v1`) + Socket.IO gateway | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
 | **pahoy-front** | React 19 mobile-first SPA | [GitHub](https://github.com/AKTon-PaHoy/pahoy-front) |
+| **pahoy-landing** | Static landing page | [GitHub](https://github.com/AKTon-PaHoy/pahoy-landing) |
 | **pahoy-infra** | AWS CDK infrastructure definitions | [GitHub](https://github.com/AKTon-PaHoy/pahoy-infra) |
+| **PaHoy** | Umbrella repo (cross-repo docs, presentation, assets) | [GitHub](https://github.com/AKTon-PaHoy/PaHoy) |
+
+`pahoy-backend-py` is the **legacy Django** implementation, kept only for
+migration reference.
 
 ---
 
 ## Key Features
 
-- **User Registration & Authentication** — Token-based auth with session support
+- **User Registration & Authentication** — JWT access + rotating refresh, optional TOTP 2FA
 - **Dual Profiles** — Every user gets both a Client and Talent profile automatically
 - **Skills Management** — Create, update, and search skills by location
 - **Gig Marketplace** — Post and discover service offerings with distance-based search
 - **Contract Lifecycle** — Proposal → Active → Concluded workflow with status management
 - **Review System** — Cross-reviews between clients and talents per contract
-- **Real-time Chat** — Room-based messaging tied to gigs and contracts
+- **Real-time Chat** — Socket.IO rooms tied to gigs and contracts (messages, typing, presence)
 - **Interactive Maps** — Leaflet-powered location selection and service discovery
 - **Geolocation Search** — PostGIS-powered proximity queries (default 5km radius)
-- **Image Upload** — S3-backed media storage for profiles and gigs
+- **Multi-currency** — USD / VES / PEN catalog, captured per gig and contract
+- **Image Upload** — Presigned S3 uploads, private bucket with short-lived reads
 - **Android APK** — Capacitor-bundled native app experience
 
 ---
 
 ## API Overview
 
-The backend exposes **41 paths and 42 operations** across 8 API groups:
+The backend exposes a versioned **`/v1`** JSON API (camelCase, no trailing
+slashes) plus a Socket.IO gateway at `/socket.io`:
 
-| Group | Prefix | Operations | Description |
-|-------|--------|:----------:|-------------|
-| Authentication | `/api/auth/` | 11 | Register, login, token management, location |
-| Profiles | `/api/profile/` | 2 | Retrieve and update profile |
-| Skills | `/api/skills/` | 7 | CRUD + geospatial search |
-| Gigs | `/api/gigs/` | 7 | CRUD + geospatial search |
-| Contracts | `/api/contracts/` | 6 | Proposal lifecycle management |
-| Reviews | `/api/reviews/` | 4 | Cross-review system |
-| Talents | `/api/talents/` | 1 | Location-based talent search |
-| Chat | `/api/chat/` | 4 | Room creation + message sync |
+| Group | Prefix | Description |
+|-------|--------|-------------|
+| Authentication | `/v1/auth/` | Register, login, rotating refresh, TOTP 2FA, account + location |
+| Profiles | `/v1/profile/` | Retrieve and update profile |
+| Skills | `/v1/skills/` | CRUD + geospatial search |
+| Gigs | `/v1/gigs/` | CRUD + geospatial search |
+| Contracts | `/v1/contracts/` | Proposal lifecycle (idempotent create/accept) |
+| Reviews | `/v1/reviews/` | Cross-review system |
+| Talents | `/v1/talents/` | Location-based talent search |
+| Chat | `/v1/chat/` | Room creation + cursor-paginated messages |
+| Currencies | `/v1/currencies/` | Public currency catalog |
+| Media | `/v1/media/` | Presigned upload + 302 read redirect |
+| Health | `/v1/health/` | Liveness and readiness probes |
 
-Full API contract available in the backend repo: [`api-spec.json`](https://github.com/AKTon-PaHoy/pahoy-backend/blob/main/api-spec.json) (OpenAPI 3.0)
+The full, generated contract lives in the backend repo:
+[`docs/openapi.json`](https://github.com/AKTon-PaHoy/pahoy-backend/blob/main/docs/openapi.json)
+(OpenAPI 3, generated from the runtime Zod schemas). The legacy
+`api-spec.json` (DRF, `/api/`) is migration context only and is not authoritative.
 
 ---
 
@@ -206,26 +230,34 @@ Full API contract available in the backend repo: [`api-spec.json`](https://githu
 |--------|---------|---------|
 | `pahoy.online` | CloudFront + S3 | Landing page |
 | `app.pahoy.online` | CloudFront + S3 | React SPA |
-| `api.pahoy.online` | CloudFront + Elastic Beanstalk | Django API |
+| `api.pahoy.online` | CloudFront → EC2 (Docker Compose) | Node API `/v1` + Socket.IO gateway |
 
 ### AWS Services Used
 
-- **Amazon S3** — Static hosting (landing + SPA) and media storage
-- **Amazon RDS** — PostgreSQL with PostGIS (db.t4g.micro, 20GB gp3)
-- **Amazon EC2 / Elastic Beanstalk** — API compute (t3.micro, single-instance)
-- **Amazon CloudFront** — CDN, HTTPS termination, HTTP/2+3
+- **Amazon S3** — Static hosting (landing + SPA) and private media storage
+- **Amazon RDS** — PostgreSQL 18.3 with PostGIS (db.t4g.micro, 20GB gp3, isolated subnet)
+- **Amazon EC2** — Single t3.micro AL2023 host running the backend via Docker Compose
+- **Amazon ECR** — `pahoy-api` / `pahoy-gateway` container images
+- **AWS Systems Manager** — SecureString secrets, Session Manager access, RunCommand deploys
+- **AWS Secrets Manager** — Database credential management
+- **Amazon CloudFront** — CDN, HTTPS termination, WebSocket pass-through
 - **Amazon Route 53** — DNS management
 - **AWS IAM + OIDC** — Keyless GitHub Actions deployments
-- **AWS Secrets Manager** — Database credential management
+- **AWS WAFv2** — Web ACL on the SPA distribution
 - **Amazon CloudWatch + Budgets + SNS** — Cost monitoring and alerting
 
 ### CI/CD Pipeline
 
-All three repositories deploy automatically on push to `main` via **GitHub Actions** using **OIDC federation** (no static AWS credentials):
+All repositories deploy automatically on push to `main` via **GitHub Actions**
+using **OIDC federation** (no static AWS credentials):
 
-- **Backend** → Elastic Beanstalk deployment package
-- **Frontend** → Build + S3 sync + CloudFront invalidation
+- **Backend** → build + push `pahoy-api` / `pahoy-gateway` images to ECR, then
+  `docker compose pull && up -d` on the host through SSM RunCommand
+- **Frontend** → build + S3 sync + CloudFront invalidation
 - **Landing** → S3 sync + CloudFront invalidation
+
+Schema changes are applied with `prisma db push` (no migration files while the
+platform is local-dev only — ADR 0007 amendment).
 
 ---
 
@@ -236,9 +268,10 @@ All three repositories deploy automatically on push to `main` via **GitHub Actio
 - **Infrastructure as Code** via AWS CDK (TypeScript)
 - **CI/CD** with GitHub Actions + OIDC (zero static credentials)
 - **Angular Conventional Commits** for standardized git history
-- **OpenAPI 3.0 Specification** for API documentation
+- **OpenAPI 3 Specification** for API documentation
+- **Spec-Driven Development** for features (requirements → design → tasks)
+- **Free-tier-oriented development topology**, structured to scale later
 - **Environment isolation** and separation of concerns
-- **AWS auto-scaling** load balancing capabilities
 
 ---
 
@@ -256,12 +289,15 @@ Pa'Hoy approaches data protection proactively, starting with Chile's Law 21.719 
 
 ### Technical Security
 
-- Token-based authentication (DRF tokens)
+- JWT access tokens + rotating refresh tokens; optional TOTP 2FA
 - HTTPS everywhere via CloudFront + ACM certificates
-- Database in isolated subnet (no public access)
+- Database in an isolated subnet (no public access, SG-to-SG on 5432)
 - OIDC-based deployments (no stored AWS credentials)
-- S3 buckets with Origin Access Control (private by default)
-- WAFv2 Web ACL protection on SPA distribution
+- Private S3 buckets with Origin Access Control; media via short-lived presigned URLs
+- Runtime secrets in SSM SecureStrings / Secrets Manager (never in the repo)
+- EC2 hardened: no SSH (SSM Session Manager), IMDSv2 required, ingress `:80` only
+  from CloudFront's managed prefix list
+- WAFv2 Web ACL protection on the SPA distribution
 
 ---
 
@@ -291,12 +327,12 @@ Design tools used: Figma, After Effects, Premiere, Illustrator, Claude Design
 
 ## Future Roadmap
 
+- Production hardening (managed rotation, multi-AZ, observability, autoscaling)
 - Payment processing and billing system
 - KYC (Know Your Customer) verification workflow
 - Blog and knowledge base
 - Customer service portal
 - Public profiles
-- WebSocket-based real-time chat
 - Expanded geographic markets
 
 ---
