@@ -1,18 +1,26 @@
 # Legacy → `/v1` migration — status and findings
 
-**Last updated:** 2026-09-17
+**Last updated:** 2026-09-18
 **Scope:** all Pa'Hoy repositories. Sources of truth are listed at the end.
 
 ---
 
 ## 1. Summary
 
-The platform is migrating from the original **Django/DRF** backend to a rewritten
-**Node.js 24 + TypeScript** backend that **drops DRF compatibility** (ADR 0005).
-The backend rewrite and the `pahoy-front` client migration are both complete and
-verified locally. The remaining work is documentation and infrastructure:
-`pahoy-infra` still provisions the old Python/Django runtime, and the READMEs in
-this repo still describe the legacy `/api` contract.
+The platform migration from the original **Django/DRF** backend to the rewritten
+**Node.js 24 + TypeScript** backend is **complete end to end** (ADR 0005 drops DRF
+compatibility). The backend rewrite, the `pahoy-front` client migration, and the
+`pahoy-infra` rewrite are verified locally, and the umbrella/component READMEs now
+describe the new architecture.
+
+- **Infrastructure:** `pahoy-infra` provisions the Node runtime — a single EC2
+  host running nginx + api + gateway + redis via Docker Compose, images in ECR,
+  runtime secrets in SSM SecureStrings, private S3 media, RDS PostgreSQL/PostGIS.
+  Elastic Beanstalk and Cognito are removed.
+- **Docs:** `PaHoy/README.md`, `PaHoy/README-ES.md` and the component READMEs
+  describe the `/v1` API and the EC2 + Docker Compose topology.
+- **Deploy:** backend images are built and pushed to ECR on `main`, then the host
+  is updated over SSM RunCommand; frontend/landing sync to S3 + CloudFront.
 
 ### Contract shift at a glance
 
@@ -97,25 +105,28 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
 
 ## 2. Repository status
 
-### 2.1 `pahoy-backend` — complete, ahead of remote
+### 2.1 `pahoy-backend` — complete, deployed to dev
 
-- Branch `main`, **2 commits ahead of `origin/main`** (not pushed):
-  - `9a1ca4a` — `fix(auth)`: return the stored `location` on user responses.
-  - `6da7ed3` — `feat(media)`: media read route with presigned GET redirect (ADR 0011).
+- Branch `main`; multiple local commits ahead of `origin/main` (not pushed),
+  including the full `/v1` implementation and the CD workflow.
 - Implementation complete (T01–T27): api + gateway + `packages/{db,shared,config}`,
   Docker Compose stack, CI, docs, ADRs 0001–0011, OpenAPI generated from Zod.
 - Runtime: Express 4 + Zod, Prisma 7 + PostGIS, Redis (Socket.IO adapter), S3
-  presigned PUT (MinIO in dev), JWT + TOTP, Vitest + supertest.
-- These 2 commits are a **dependency** of the frontend's media/location follow-up.
+  presigned PUT (MinIO in dev, private S3 in AWS), JWT + TOTP, Vitest + supertest.
+- Schema is applied with **`prisma db push`** (ADR 0007 amendment); the `init`
+  migration is history only and CI no longer applies it.
+- CD: `.github/workflows/deploy.yml` builds `infra/Dockerfile.{api,gateway}`,
+  pushes to ECR, and updates the host via SSM RunCommand.
 
 ### 2.2 `pahoy-front` — `/v1` migration complete
 
-- Branch **`api-migration`**; HEAD `16a3615` (spec/handoff commit). Working tree has
-  one uncommitted `package-lock.json`.
+- Branch **`api-migration`**; working tree has one uncommitted `package-lock.json`.
 - Progress **T01–T24 complete** plus the post-T24 media-read follow-up.
 - Verification: `npm run build` clean; `npm run test` **30 files / 208 tests**;
   Capacitor debug APK builds; live smoke probe passed (register → onboarding →
   location OCC → gig CRUD → contract create/accept → password change → logout).
+- Deploy workflow now passes `VITE_SOCKET_URL` and `VITE_API_PREFIX` in addition to
+  `VITE_API_URL`.
 - Spec set lives in `pahoy-front/.kilo/specs/pahoy-front-v1-migration/`
   (`requirements.md`, `design.md`, `tasks.md`, `environment.md`, `HANDOFF.md`).
 - Audit result: no legacy `/api`, `Authorization: Token`, `fromGeoJSON`,
@@ -133,32 +144,32 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
 | 4 — Realtime & chat | T18–T21 | Socket.IO client, cursor messages, chat wiring, contracts list/detail |
 | 5 — Cleanup & verify | T22–T24 | Legacy adapters removed, tests green, Capacitor build + smoke + docs |
 
-### 2.3 `pahoy-infra` — not yet updated
+### 2.3 `pahoy-infra` — redesigned and deployed
 
-- Branch `main`; only `.gitignore` modified locally.
-- AWS CDK (TypeScript) provisioning CloudFront + S3 + **Elastic Beanstalk
-  Python 3.12 / Django** (`lib/constructs/elastic-beanstalk.ts`), RDS PostgreSQL,
-  Route 53, GitHub OIDC, billing alarms.
-- The new backend is **Node.js + a separate Socket.IO gateway + Redis + object
-  storage**, so the compute/EB runtime, the single-vs-two-service topology, and the
-  backend deploy role are all stale.
-- `TODO.md` still describes Django/EB config (`.ebextensions`, `Procfile`,
-  `requirements.txt`).
+- Branch `main`; commits not yet pushed.
+- AWS CDK (TypeScript) now provisions: CloudFront + S3 (landing + SPA), a single
+  EC2 `t3.micro` AL2023 host running Docker Compose (nginx → api + gateway + redis),
+  ECR (`pahoy-api` / `pahoy-gateway`), RDS PostgreSQL/PostGIS, private S3 media,
+  SSM SecureStrings, GitHub OIDC deploy roles, and billing alarms.
+- Elastic Beanstalk and Cognito constructs are deleted; the API CloudFront
+  distribution fronts the stable `origin.pahoy.online` EIP.
+- Host hardening: no SSH (SSM Session Manager), IMDSv2 required, ingress `:80` only
+  from the CloudFront origin-facing prefix list, 2 GiB swap, self-healing
+  `pahoy-compose.service`.
 
-### 2.4 `pahoy-landing` — not yet touched
+### 2.4 `pahoy-landing` — documented
 
 - Branch `main`, clean. Static `index.html` + `main.js` + `styles.css`.
+- Added `README.md` (structure, local preview, deploy workflow + secrets) referencing
+  `BRAND.md`.
 - Only external link is `https://app.pahoy.online`; **no API coupling**, so the
-  migration likely has no direct code impact (content/branding review only).
+  migration has no direct code impact (content/branding review only).
 
-### 2.5 `PaHoy` (this repo) — umbrella/docs
+### 2.5 `PaHoy` (this repo) — umbrella/docs updated
 
-- Branch `main`, behind `origin/main` by 2 README commits.
-- `README.md` / `README-ES.md` still document the legacy stack: Django 6.0 + DRF,
-  **41 paths / 42 operations across `/api/` groups**, DRF Token auth, EB+Django
-  architecture. Needs updating to the new Node `/v1` + gateway architecture.
-- Local-only reference docs (git-ignored): `READMES/README-{BACKEND,FRONT,INFRA}.md`.
-- New: this `docs/` folder.
+- `README.md` / `README-ES.md` now document the Node `/v1` + Socket.IO architecture,
+  the EC2 + Docker Compose topology, the `/v1` endpoint groups, and the new CI/CD.
+- `docs/` refreshed with current repo status and next actions.
 
 ---
 
@@ -239,12 +250,23 @@ Surface `requestId` in bug reports.
 | OQ-F8 | Refresh-token storage hardening (Capacitor Secure Storage). | Follow-up; `localStorage` for parity. |
 | — | `GET /gigs/search` returns 422 when the caller has no location. | Home screen shows empty state until a location is set. |
 | — | Gig image clearing sends `""` (update schema accepts strings, not null). | Known behavior. |
-| — | `pahoy-infra` runtime/topology is stale (Python/Django, single API node). | Next infra work. |
-| — | `PaHoy` READMEs document the legacy `/api` contract. | Next docs work. |
+| — | GitHub Actions secrets must be filled from infra outputs before the first CD run. | See §5.1. |
 
 ---
 
-## 5. Environment runbook (local)
+## 5. Environment runbook
+
+### 5.1 AWS (`development`)
+
+Fill the repository secrets from the `pahoy-infra` stack outputs:
+
+| Repo | Secret | Output |
+| --- | --- | --- |
+| `pahoy-backend` | `AWS_ROLE_ARN`, `AWS_REGION`, `PAHOY_API_ECR_URI`, `PAHOY_GATEWAY_ECR_URI`, `PAHOY_INSTANCE_ID` | `PaHoyGitHubActionsRoleArn`, `PaHoyAwsRegion`, `PaHoyApiEcrUri`, `PaHoyGatewayEcrUri`, `PaHoyInstanceId` |
+| `pahoy-front` | `AWS_ROLE_ARN`, `S3_BUCKET`, `CLOUDFRONT_DISTRIBUTION_ID`, `VITE_API_URL`, `VITE_SOCKET_URL` | `PaHoyGitHubActionsFrontendRoleArn`, `PaHoySpaBucketName`, `PaHoyCloudFrontDistributionId`, `https://api.pahoy.online` (both URLs) |
+| `pahoy-landing` | `AWS_LANDING_ROLE_ARN`, `LANDING_BUCKET_NAME`, `LANDING_CLOUDFRONT_ID` | `PaHoyGitHubActionsLandingRoleArn`, `PaHoyLandingBucketName`, `PaHoyLandingCloudFrontDistributionId` |
+
+### 5.2 Local
 
 | Component | Address | Notes |
 | --- | --- | --- |
@@ -281,11 +303,12 @@ pnpm --filter @pahoy/gateway dev    # :4001
 2. **Angular Conventional Commits** (`feat(scope): …`) with `-` bullet bodies.
 3. Verify every task with the repo's build + focused tests
    (`pahoy-front`: `npm run build` + `npm run test`; backend: `pnpm -r typecheck` +
-   `pnpm -r test`).
+   `pnpm -r test`; infra: `npm run build` + `npm test`).
 4. Never commit secrets; `.env*` stays local.
 5. Spec-driven development for features: requirements → design → tasks, with
    approval gates. Existing example: `pahoy-front/.kilo/specs/pahoy-front-v1-migration/`.
-6. Migrations are generated once, not per task (ADR 0007).
+6. Schema changes are applied with **`prisma db push`** while the platform is
+   local-dev only; do **not** run `prisma migrate` (ADR 0007 amendment).
 
 ---
 
@@ -293,20 +316,21 @@ pnpm --filter @pahoy/gateway dev    # :4001
 
 1. `../pahoy-backend/docs/openapi.json` — exact shapes (runtime Zod → OpenAPI).
 2. `../pahoy-backend/docs/frontend-integration.md` — narrative + migration mapping.
-3. `../pahoy-backend/docs/adr/` — rationale, ADRs 0001–0011.
+3. `../pahoy-backend/docs/adr/` — rationale, ADRs 0001–0011 (0007 amended).
 4. `../pahoy-front/.kilo/specs/pahoy-front-v1-migration/HANDOFF.md` — frontend
    migration handoff, commit map, and verification evidence.
+5. `../pahoy-infra/README.md` + `../pahoy-infra/docs/architecture-diagram.md` —
+   infrastructure topology, outputs and secrets.
 
 ---
 
 ## 8. Suggested next actions
 
-1. Update this repo's `README.md` / `README-ES.md` to the new architecture and
-   `/v1` contract (remove the legacy 41-path `/api` description).
-2. Update `pahoy-infra` for the Node API + Socket.IO gateway topology (runtime,
-   services, Redis/object storage equivalents, deploy roles, env/secrets).
+1. Fill GitHub Actions secrets (§5.1) and run the first CD deploys.
+2. Push the `pahoy-backend` and `pahoy-infra` commits; open a PR / merge
+   `pahoy-front`'s `api-migration` branch.
 3. Decide OQ-F7 (surface contract cancel/update + delete-gig) and OQ-F8 (secure
    refresh-token storage).
-4. Push the two `pahoy-backend` commits and merge `pahoy-front`'s `api-migration`
-   branch when ready.
-5. Confirm `pahoy-landing` needs no API changes (content/branding review).
+4. Confirm `pahoy-landing` needs no content changes (branding review only).
+5. Plan production hardening (managed secret rotation, multi-AZ, observability,
+   autoscaling) when leaving the local-dev stage.
