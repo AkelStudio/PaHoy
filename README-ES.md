@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://akton-pahoy.github.io/PaHoy/photos/BigLogo.png" alt="Pa'Hoy Logo" width="200"/>
+  <img src="https://akelstudio.github.io/PaHoy/photos/BigLogo.png" alt="Pa'Hoy Logo" width="200"/>
 </p>
 
 <h1 align="center">Pa'Hoy — Talento Local, Pa' Hoy Mismo</h1>
@@ -12,7 +12,7 @@
   <a href="https://pahoy.online">Landing</a> •
   <a href="https://app.pahoy.online">App en Vivo</a> •
   <a href="https://api.pahoy.online">API</a> •
-  <a href="https://akton-pahoy.github.io/PaHoy/">Presentación</a> •
+  <a href="https://akelstudio.github.io/PaHoy/">Presentación</a> •
   <a href="./README.md">🇺🇸 English</a>
 </p>
 
