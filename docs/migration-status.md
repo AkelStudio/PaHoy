@@ -357,4 +357,14 @@ Patch/minor updates were applied 2026-12-22 (see repo commits `chore(deps): …`
 Major-version updates below were **documented but intentionally not installed**
 in that pass; verify with each repo's `outdated` before scheduling them.
 
-<!-- Filled during the 2026-12-22 dependency pass; see MEMORY.md for details. -->
+Snapshot from `outdated` on 2026-12-22 (grouped; re-run `outdated` before scheduling):
+
+- **pahoy-front:** `@capacitor/*` 8.x → 9.x (`@capacitor/assets` 3.x → 4.x),
+  `react-router` 7.18 → 8.5, `motion` 12.x → 15.x, `vitest` 4.1 → 5.1,
+  `typescript` 5.9 → 7.1, `vite-plugin-pwa` 1.3 → 2.0, `jsdom` 29 → 31,
+  `globals` 16 → 17, `fast-check` 4.x → 5.x, `@testing-library/jest-dom` 7 → 8,
+  `@trivago/prettier-plugin-sort-imports` 6.x → 7.x, `@types/node` 25 → 26.
+- **pahoy-backend:** `eslint`/`@eslint/js` 9.39 → 10.x, `typescript` 5.9 → 7.1,
+  `vitest` 3.2 → 5.1, `@types/node` 24 → 26.
+- **pahoy-infra:** `@types/node` 24 → 26. (`typescript` stays pinned `~7.0.2`.)
+- **pahoy-e2e / pahoy-backend-py:** not updated (paused / frozen legacy).
