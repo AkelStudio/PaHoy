@@ -1,6 +1,6 @@
 # Legacy → `/v1` migration — status and findings
 
-**Last updated:** 2026-09-18
+**Last updated:** 2026-12-22
 **Scope:** all Pa'Hoy repositories. Sources of truth are listed at the end.
 
 ---
@@ -63,7 +63,7 @@ Spec: [`.kilo/specs/gig-photo-cropping/`](../.kilo/specs/gig-photo-cropping/)
 (requirements / design / tasks / HANDOFF). Status: **implementation complete
 (T01–T10)**, handoff recorded.
 
-- **Frontend (`pahoy-front`, branch `api-migration`):** gig photos crop to
+- **Frontend (`pahoy-front`, now on `main`):** gig photos crop to
   **1:1 @ 1280×1280** via a generalized ratio-locked `ImageCropper`; the 400–2000 px
   rejection gate is removed; upload placeholders are square and the gig carousel is
   rectangular (`aspect-video`, center-cropped preview); `uploadFile` sends `size` at
@@ -107,8 +107,8 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
 
 ### 2.1 `pahoy-backend` — complete, deployed to dev
 
-- Branch `main`; multiple local commits ahead of `origin/main` (not pushed),
-  including the full `/v1` implementation and the CD workflow.
+- Branch `main`, pushed (`a4496a9`, 2026-09-18) including the full `/v1`
+  implementation and the CD workflow.
 - Implementation complete (T01–T27): api + gateway + `packages/{db,shared,config}`,
   Docker Compose stack, CI, docs, ADRs 0001–0011, OpenAPI generated from Zod.
 - Runtime: Express 4 + Zod, Prisma 7 + PostGIS, Redis (Socket.IO adapter), S3
@@ -120,7 +120,8 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
 
 ### 2.2 `pahoy-front` — `/v1` migration complete
 
-- Branch **`api-migration`**; working tree has one uncommitted `package-lock.json`.
+- Branch **`main`**, pushed (`2ff5a76`, 2026-09-18); the `api-migration` branch
+  was merged and is kept only as history. Working tree clean.
 - Progress **T01–T24 complete** plus the post-T24 media-read follow-up.
 - Verification: `npm run build` clean; `npm run test` **30 files / 208 tests**;
   Capacitor debug APK builds; live smoke probe passed (register → onboarding →
@@ -131,7 +132,7 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
   (`requirements.md`, `design.md`, `tasks.md`, `environment.md`, `HANDOFF.md`).
 - Audit result: no legacy `/api`, `Authorization: Token`, `fromGeoJSON`,
   `apiMultipart`, `validateToken`, or `gig_secong_img` markers remain in `src/`.
-- Not merged to `main`; not pushed to `origin`.
+- Merged to `main` and pushed to `origin` (2026-09-18).
 
 **Phase/task map**
 
@@ -146,7 +147,7 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
 
 ### 2.3 `pahoy-infra` — redesigned and deployed
 
-- Branch `main`; commits not yet pushed.
+- Branch `main`, pushed (`dfe4ea8`, 2026-09-18).
 - AWS CDK (TypeScript) now provisions: CloudFront + S3 (landing + SPA), a single
   EC2 `t3.micro` AL2023 host running Docker Compose (nginx → api + gateway + redis),
   ECR (`pahoy-api` / `pahoy-gateway`), RDS PostgreSQL/PostGIS, private S3 media,
@@ -170,6 +171,19 @@ Spec: [`.kilo/specs/multi-currency/`](../.kilo/specs/multi-currency/). Status:
 - `README.md` / `README-ES.md` now document the Node `/v1` + Socket.IO architecture,
   the EC2 + Docker Compose topology, the `/v1` endpoint groups, and the new CI/CD.
 - `docs/` refreshed with current repo status and next actions.
+- The 2026-09-17/18 divergence with `origin/main` (7 ahead / 2 behind, both sides
+  rewriting the READMEs) was resolved 2026-12-22 keeping the local Node `/v1` READMEs.
+
+### 2.6 `pahoy-e2e` — paused, local only
+
+- Playwright suite (foundation/auth/onboarding/TOTP committed, profile Suite E
+  committed locally 2026-12-22). **No remote and no GitHub repo until further notice**;
+  not yet in use, off the critical path. Its `docs/` references are kept minimal while paused.
+
+### 2.7 `pahoy-backend-py` — legacy (frozen)
+
+- Original Django/DRF backend (`7694381`, 2026-07-27), kept only as historical
+  reference. No dependency updates, no features; the Node backend in §2.1 supersedes it.
 
 ---
 
@@ -326,11 +340,21 @@ pnpm --filter @pahoy/gateway dev    # :4001
 
 ## 8. Suggested next actions
 
-1. Fill GitHub Actions secrets (§5.1) and run the first CD deploys.
-2. Push the `pahoy-backend` and `pahoy-infra` commits; open a PR / merge
-   `pahoy-front`'s `api-migration` branch.
-3. Decide OQ-F7 (surface contract cancel/update + delete-gig) and OQ-F8 (secure
+1. **Prepared, not executed (2026-12-22):** fill GitHub Actions secrets (§5.1) and run
+   the first CD deploys — intentionally left as a checklist, local-only verification.
+2. Decide OQ-F7 (surface contract cancel/update + delete-gig) and OQ-F8 (secure
    refresh-token storage).
-4. Confirm `pahoy-landing` needs no content changes (branding review only).
-5. Plan production hardening (managed secret rotation, multi-AZ, observability,
+3. Confirm `pahoy-landing` needs no content changes (branding review only).
+4. Plan production hardening (managed secret rotation, multi-AZ, observability,
    autoscaling) when leaving the local-dev stage.
+5. Resume `pahoy-e2e` only when it is needed again (create its remote then).
+
+---
+
+## Appendix — pending major dependency updates
+
+Patch/minor updates were applied 2026-12-22 (see repo commits `chore(deps): …`).
+Major-version updates below were **documented but intentionally not installed**
+in that pass; verify with each repo's `outdated` before scheduling them.
+
+<!-- Filled during the 2026-12-22 dependency pass; see MEMORY.md for details. -->

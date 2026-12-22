@@ -37,16 +37,6 @@
 
 ---
 
-## Repositorios
-
-| Repositorio | Descripción | Enlace |
-|------------|-------------|--------|
-| **pahoy-backend** | API REST Django con descubrimiento geoespacial de talentos | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
-| **pahoy-front** | SPA mobile-first con React 19 | [GitHub](https://github.com/AKTon-PaHoy/pahoy-front) |
-| **pahoy-infra** | Definiciones de infraestructura AWS CDK | [GitHub](https://github.com/AKTon-PaHoy/pahoy-infra) |
-
----
-
 ## Sobre el Proyecto
 
 **Pa'Hoy** es una plataforma mobile-first diseñada para conectar el **talento local con clientes que necesitan servicios y productos** en su comunidad. Permitimos que emprendedores y trabajadores independientes — especialmente aquellos excluidos del mercado laboral tradicional — moneticen sus habilidades utilizando la **proximidad geográfica** como mecanismo principal de descubrimiento.
@@ -178,11 +168,12 @@ privados servidos por CloudFront con Origin Access Control.
 
 | Repositorio | Descripción | Enlace |
 |------------|-------------|--------|
-| **pahoy-backend** | API Node.js 24 + TypeScript (`/v1`) + gateway Socket.IO | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
-| **pahoy-front** | SPA mobile-first con React 19 | [GitHub](https://github.com/AKTon-PaHoy/pahoy-front) |
-| **pahoy-landing** | Landing page estática | [GitHub](https://github.com/AKTon-PaHoy/pahoy-landing) |
-| **pahoy-infra** | Definiciones de infraestructura AWS CDK | [GitHub](https://github.com/AKTon-PaHoy/pahoy-infra) |
-| **PaHoy** | Repo umbrella (docs cross-repo, presentación, assets) | [GitHub](https://github.com/AKTon-PaHoy/PaHoy) |
+| **pahoy-backend** | API Node.js 24 + TypeScript (`/v1`) + gateway Socket.IO | [GitHub](https://github.com/AkelStudio/pahoy-backend) |
+| **pahoy-front** | SPA mobile-first con React 19 | [GitHub](https://github.com/AkelStudio/pahoy-front) |
+| **pahoy-landing** | Landing page estática | [GitHub](https://github.com/AkelStudio/pahoy-landing) |
+| **pahoy-infra** | Definiciones de infraestructura AWS CDK | [GitHub](https://github.com/AkelStudio/pahoy-infra) |
+| **PaHoy** | Repo umbrella (docs cross-repo, presentación, assets) | [GitHub](https://github.com/AkelStudio/PaHoy) |
+| **pahoy-e2e** | Suite E2E con Playwright (front + API `/v1`) — **en pausa, solo local, sin remote todavía** | — |
 
 `pahoy-backend-py` es la implementación **legacy en Django**, conservada solo
 como referencia de migración.

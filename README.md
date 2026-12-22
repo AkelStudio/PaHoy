@@ -37,16 +37,6 @@
 
 ---
 
-## Repositories
-
-| Repository | Description | Link |
-|-----------|-------------|------|
-| **pahoy-backend** | Django REST API with geospatial talent discovery | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
-| **pahoy-front** | React 19 mobile-first SPA | [GitHub](https://github.com/AKTon-PaHoy/pahoy-front) |
-| **pahoy-infra** | AWS CDK infrastructure definitions | [GitHub](https://github.com/AKTon-PaHoy/pahoy-infra) |
-
----
-
 ## About the Project
 
 **Pa'Hoy** is a mobile-first platform designed to connect **local talent with clients who need services and products** delivered in their community. We enable entrepreneurs and independent workers — especially those excluded from the traditional labor market — to monetize their skills by leveraging **geographic proximity** as the core discovery mechanism.
@@ -178,11 +168,12 @@ served through CloudFront with Origin Access Control.
 
 | Repository | Description | Link |
 |-----------|-------------|------|
-| **pahoy-backend** | Node.js 24 + TypeScript API (`/v1`) + Socket.IO gateway | [GitHub](https://github.com/AKTon-PaHoy/pahoy-backend) |
-| **pahoy-front** | React 19 mobile-first SPA | [GitHub](https://github.com/AKTon-PaHoy/pahoy-front) |
-| **pahoy-landing** | Static landing page | [GitHub](https://github.com/AKTon-PaHoy/pahoy-landing) |
-| **pahoy-infra** | AWS CDK infrastructure definitions | [GitHub](https://github.com/AKTon-PaHoy/pahoy-infra) |
-| **PaHoy** | Umbrella repo (cross-repo docs, presentation, assets) | [GitHub](https://github.com/AKTon-PaHoy/PaHoy) |
+| **pahoy-backend** | Node.js 24 + TypeScript API (`/v1`) + Socket.IO gateway | [GitHub](https://github.com/AkelStudio/pahoy-backend) |
+| **pahoy-front** | React 19 mobile-first SPA | [GitHub](https://github.com/AkelStudio/pahoy-front) |
+| **pahoy-landing** | Static landing page | [GitHub](https://github.com/AkelStudio/pahoy-landing) |
+| **pahoy-infra** | AWS CDK infrastructure definitions | [GitHub](https://github.com/AkelStudio/pahoy-infra) |
+| **PaHoy** | Umbrella repo (cross-repo docs, presentation, assets) | [GitHub](https://github.com/AkelStudio/PaHoy) |
+| **pahoy-e2e** | Playwright E2E suite (front + `/v1` API) — **paused, local only, no remote yet** | — |
 
 `pahoy-backend-py` is the **legacy Django** implementation, kept only for
 migration reference.
