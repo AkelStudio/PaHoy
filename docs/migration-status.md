@@ -357,14 +357,16 @@ Patch/minor updates were applied 2026-12-22 (see repo commits `chore(deps): …`
 Major-version updates below were **documented but intentionally not installed**
 in that pass; verify with each repo's `outdated` before scheduling them.
 
-Snapshot from `outdated` on 2026-12-22 (grouped; re-run `outdated` before scheduling):
+Applied 2026-12-22 (patch/minor pass, then majors pass — see repo commits
+`chore(deps)` / `chore(deps)!`): backend (eslint 10, vitest 5, @types/node 26,
+typescript 6.0.3), front (Capacitor 9, react-router 8, motion 15, vitest 5,
+vite-plugin-pwa 2, jsdom 31, typescript 6.0.3), infra (@types/node 26,
+typescript ^7.1.2).
 
-- **pahoy-front:** `@capacitor/*` 8.x → 9.x (`@capacitor/assets` 3.x → 4.x),
-  `react-router` 7.18 → 8.5, `motion` 12.x → 15.x, `vitest` 4.1 → 5.1,
-  `typescript` 5.9 → 7.1, `vite-plugin-pwa` 1.3 → 2.0, `jsdom` 29 → 31,
-  `globals` 16 → 17, `fast-check` 4.x → 5.x, `@testing-library/jest-dom` 7 → 8,
-  `@trivago/prettier-plugin-sort-imports` 6.x → 7.x, `@types/node` 25 → 26.
-- **pahoy-backend:** `eslint`/`@eslint/js` 9.39 → 10.x, `typescript` 5.9 → 7.1,
-  `vitest` 3.2 → 5.1, `@types/node` 24 → 26.
-- **pahoy-infra:** `@types/node` 24 → 26. (`typescript` stays pinned `~7.0.2`.)
+Still deferred:
+
+- **TypeScript 7 in backend/front:** `typescript-eslint` 8.77 declares peer
+  `typescript >=4.8.4 <6.1.0`; lint breaks on TS 7. Revisit when
+  typescript-eslint supports TS >=7.1 (upstream tracking issue). Infra already
+  runs TS 7 (no typescript-eslint there).
 - **pahoy-e2e / pahoy-backend-py:** not updated (paused / frozen legacy).
